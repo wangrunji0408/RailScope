@@ -102,6 +102,10 @@ export function expand(plan, mixed) {
   }
   for (const s of plan.stations) {
     s.hub = s.axes.length > 1
+    if (s.name === '三元桥') {
+      // In section from southeast to northwest. Line 10 runs in reverse order.
+      s.parallel = { bearing: 32, platforms: ['3', '4', '2', '1', '5', '6'] }
+    }
     const pair = crossPlatform[s.name]
     if (!pair) continue
     const [outer, inner] = pair.map((id) => s.axes.find((a) => a.ends[0] === id + 'A'))

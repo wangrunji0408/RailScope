@@ -314,7 +314,19 @@ test('六座双岛换乘站使用两座共用岛，平安里三线各自定位',
   prepare(sim)
   const project = ([x, y]) => [x * 93206, -y * 121660]
   const layout = trackLayout(sim, project, 17)
-  const shared = layout.axes.filter((a) => a.axis.shared)
+  const syq = layout.axes.filter((a) => a.s.name === '三元桥')
+  assert.equal(syq.length, 1)
+  assert.equal(syq[0].lanes.size, 6)
+  assert.deepEqual(
+    syq[0].decks.map((deck) => deck.faces),
+    [
+      ['3', '4'],
+      ['2', '1'],
+      ['5', '6'],
+    ],
+  )
+  assert.equal(syq[0].s.islands, undefined)
+  const shared = layout.axes.filter((a) => a.axis.shared && !a.axis.parallel)
   assert.equal(shared.length, 6)
   for (const { s, decks } of shared) {
     assert.equal(decks.length, 2)

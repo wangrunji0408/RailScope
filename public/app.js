@@ -351,9 +351,9 @@ function openDetail(type, id, clickedPos) {
         '<div class="platform"><p class="muted">' +
         esc(axis.lineName || axis.ends.join(' ↔ ')) +
         ' · ' +
-        (axis.shared ? '双岛四线' : axis.layout === 'side' ? '侧式' : '岛式') +
+        (axis.parallel ? '三岛六线' : axis.shared ? '双岛四线' : axis.layout === 'side' ? '侧式' : '岛式') +
         '</p>'
-      const isle = '<div class="isle">' + (axis.shared ? '同台换乘' : '站台') + '</div>'
+      const isle = '<div class="isle">' + (axis.shared && !axis.parallel ? '同台换乘' : '站台') + '</div>'
       axis.platforms.forEach((p, j) => {
         const side = axis.layout === 'side'
         if (side && j % 2 === 0) html += isle

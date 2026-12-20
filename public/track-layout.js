@@ -47,6 +47,27 @@ function section(axis, pitch) {
 // Each line keeps its own ports, routes and track numbers. Only the physical
 // platform cross-section is shared, including when filtering to a single line.
 export function platformAreas(s) {
+  if (s.parallel) {
+    const { bearing, platforms } = s.parallel
+    const shared = s.axes
+    const ordered = shared
+      .slice()
+      .sort((a, b) => platforms.indexOf(a.platforms[0]) - platforms.indexOf(b.platforms[0]))
+    return [
+      {
+        ...shared[0],
+        pos: shared.length === 1 ? shared[0].pos : s.pos,
+        bearing,
+        shared,
+        parallel: true,
+        platforms: platforms.filter((id) => shared.some((a) => a.platforms.includes(id))),
+        lineName: ordered
+          .map((a) => a.lineName)
+          .reverse()
+          .join(' / '),
+      },
+    ]
+  }
   const faces = s.islands?.flat() ?? []
   const shared = s.axes.filter((a) => faces.includes(a.platforms[0]))
   if (!shared.length) return s.axes
@@ -82,8 +103,11 @@ export function trackLayout(sim, pixel, zoom) {
       }
       axes.push(track)
       for (const part of axis.shared ?? [axis]) {
+        const reverse =
+          axis.parallel &&
+          axis.platforms.indexOf(part.platforms[0]) > axis.platforms.indexOf(part.platforms[1])
         part.ends.forEach((port, j) => {
-          const end = { track, sign: j ? 1 : -1, part }
+          const end = { track, sign: (j ? 1 : -1) * (reverse ? -1 : 1), part }
           track.open.add(end)
           ends.set(port, end)
         })
@@ -117,6 +141,10 @@ export function trackLayout(sim, pixel, zoom) {
       Math.sin((index * Math.PI) / s.axes.length),
     ]
     track.heading = Math.hypot(...heading) > 0.01 ? unit(heading) : fallback
+    if (axis.parallel) {
+      const theta = (axis.bearing * Math.PI) / 180
+      track.heading = [Math.sin(theta), -Math.cos(theta)]
+    }
     track.side = normal(track.heading)
     track.half = Math.min(
       axis.stub ? Math.hypot(...add(pixel(axis.stub), track.center, -1)) * 0.6 : Infinity,
@@ -139,7 +167,11 @@ export function trackLayout(sim, pixel, zoom) {
       const outgoing = track.heading.map((x) => sign * x)
       const approach = tangent(forward === 1 ? 0 : 1)
       const bend = Math.acos(clamp(forward * dot(outgoing, approach), -1, 1))
-      const run = Math.max((track.axis.shared ? 7 : 3) * pitch, track.half * 0.85) + 8 * track.half * bend
+      const spread = track.axis.parallel
+        ? 3 * Math.max(track.radius, Math.hypot(...add(pixel(end.part.pos ?? track.s.pos), track.center, -1)))
+        : 0
+      const run =
+        Math.max(spread, (track.axis.shared ? 7 : 3) * pitch, track.half * 0.85) + 8 * track.half * bend
       const stub = track.axis.stub
       const extent = stub
         ? Math.hypot(...add(pixel(stub), track.center, -1)) / length
@@ -386,7 +418,7 @@ export function drawTracks(g, layout, labels, w, h) {
     const titleWidth = g.measureText(title).width
     g.font = '12px "PingFang SC",system-ui'
     const bw = titleWidth + (label ? g.measureText(label).width + 36 : 22)
-    const edge = Math.abs(heading[0]) > 0.65 ? radius + 23 : radius + 32
+    const edge = Math.abs(heading[0]) > 0.65 ? radius + 23 : radius / Math.abs(heading[1]) + 32
     const tx = Math.abs(heading[0]) > 0.65 ? x : x + bw / 2 + edge
     const ty = Math.abs(heading[0]) > 0.65 ? y - edge / Math.abs(heading[0]) : y
     g.fillStyle = '#fffffffa'
