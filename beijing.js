@@ -122,7 +122,7 @@ function make(key, name, period, slots) {
   const groups = new Map()
   for (const { fast, dir, path, times } of services.sort((a, b) => a.t - b.t)) {
     const prefix = fast ? 'X' : 'L',
-      id = prefix + String(++counters[prefix]).padStart(3, '0')
+      id = '1' + prefix + String(++counters[prefix]).padStart(3, '0')
     const a = assign(path[0].at, [times[0], times[2 * n]])
     const b = assign(path[n].at, [times[n]])
     const group = prefix + (dir ? 'W' : 'E') + a + b
