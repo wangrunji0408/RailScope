@@ -205,7 +205,9 @@ export function simulate(plan) {
           const size = Math.min(p.size, stations[a].capacity - waiting[a])
           stats.blocked += p.size - size
           stats.transfers += size
-          if (size) queues[a].push({ ...p, size, ready: time + 90 })
+          const face = patterns[t.pattern].path[i].p
+          const across = stations[a].islands?.find((pair) => pair.includes(face))?.find((id) => id !== face)
+          if (size) queues[a].push({ ...p, size, ready: time + 90, across })
           waiting[a] += size
           record(a, time)
         }
@@ -215,12 +217,14 @@ export function simulate(plan) {
     }
     for (const p of queues[a]) {
       if (train.load >= 2500) break
-      if (time < p.ready) continue
+      // Allow a shorter walk only between the two faces of the same island.
+      const ready = p.across === patterns[t.pattern].path[i].p ? p.ready - 70 : p.ready
+      if (time < ready) continue
       const target = next ? next[a][p.b] : p.b
       const j = dest.get(target)
       if (j == null || earliest(a, target, time) < t.clock[j][0]) continue
       const size = Math.min(p.size, 2500 - train.load)
-      ;(train.drop[j] ??= []).push({ ...p, size, wait: p.wait + time - p.ready })
+      ;(train.drop[j] ??= []).push({ ...p, size, wait: p.wait + time - ready })
       train.load += size
       p.size -= size
       waiting[a] -= size

@@ -1,4 +1,4 @@
-import { curve, onCurve, motion } from './motion.js'
+import { linkCurve, onCurve, motion } from './motion.js'
 import { detailZoom, trackLayout, drawTracks } from './track-layout.js'
 const $ = (id) => document.getElementById(id)
 const fallback = '#526582'
@@ -50,7 +50,7 @@ export function live(sim, time) {
       next = path[i + 1],
       stopped = (!at.pass && time <= c[i][1]) || !next
     let speed = 0,
-      pos = sim.byId.get(at.at).pos
+      pos = at.pos ?? sim.byId.get(at.at).pos
     const leg = p.legs.find((l) => l.start <= i && l.end > i)
     const to = leg?.end ?? i
     let ratio = 0
@@ -153,7 +153,7 @@ export function prepare(sim) {
   sim.byId = new Map(sim.stations.map((s) => [s.id, s]))
   sim.rail = new Map(
     sim.links.map((l) => {
-      l.geo = curve(sim.byId.get(l.a[0]).pos, sim.byId.get(l.b[0]).pos, l.controls)
+      l.geo = linkCurve(sim.byId, l)
       return [l.id, l]
     }),
   )
@@ -163,6 +163,7 @@ export function prepare(sim) {
       const station = sim.byId.get(r.at)
       station.color ??= p.color
       const axis = station.axes.find((a) => a.platforms.includes(r.p))
+      r.pos = axis.pos ?? station.pos
       axis.color = p.color
       axis.lineName = p.name
       axis.line = p.line
@@ -212,7 +213,7 @@ export function createMap(select) {
   function fit() {
     map.invalidateSize()
     if (!sim) return
-    const b = L.latLngBounds(sim.stations.map((s) => ll(s.pos)))
+    const b = L.latLngBounds(sim.stations.flatMap((s) => s.axes.map((a) => ll(a.pos ?? s.pos))))
     map.fitBounds(b, {
       paddingTopLeft: [55, 115],
       paddingBottomRight: [w < 600 ? 75 : 104, 205],
@@ -325,7 +326,7 @@ export function createMap(select) {
     g.clearRect(0, 0, w, h)
     g.lineCap = g.lineJoin = 'round'
     if (local) drawCity(z)
-    pos = sim.stations.map((s) => ({ s, xy: pixel(s.pos) }))
+    pos = sim.stations.map((s) => ({ s, xy: pixel(s.axes[0]?.pos ?? s.pos) }))
     if ($('population').checked)
       for (const {
         s,
@@ -351,7 +352,7 @@ export function createMap(select) {
       if (!paths.has(color)) paths.set(color, new Path2D())
       const path = paths.get(color)
       path.moveTo(...pixel(l.geo.pts[0]))
-      path.bezierCurveTo(...pixel(l.controls[0]), ...pixel(l.controls[1]), ...pixel(l.geo.pts.at(-1)))
+      for (let i = 1; i < l.geo.pts.length; i++) path.lineTo(...pixel(l.geo.pts[i]))
     }
     const thick = sim.network ? Math.max(2, z - 8) : z > 12 ? 7 : z < 9 ? 3 : 5
     for (const [color, path] of paths) {
@@ -482,7 +483,8 @@ export function createMap(select) {
   }
   function hit(ev) {
     const { x, y } = ev.containerPoint
-    const station = detail?.stationAt(x, y) ?? pos.find((o) => Math.hypot(o.xy[0] - x, o.xy[1] - y) < 8)?.s
+    const track = detail?.axisAt(x, y)
+    const station = detail ? track?.s : pos.find((o) => Math.hypot(o.xy[0] - x, o.xy[1] - y) < 8)?.s
     const train = tr.findLast((o) => {
       const dx = x - o.x,
         dy = y - o.y
@@ -491,7 +493,11 @@ export function createMap(select) {
       const half = detail ? Math.min(40, detail.pitch * 1.05) : 10
       return Math.abs(dx * c + dy * s) <= (half + 1) * o.scale && Math.abs(dy * c - dx * s) <= 7.5 * o.scale
     })
-    return train ? ['train', train.id] : station ? ['station', station.id] : null
+    return train
+      ? ['train', train.id]
+      : station
+        ? ['station', station.id, track?.axis.pos ?? (track ? station.pos : undefined)]
+        : null
   }
   map.on('click', (e) => {
     const found = hit(e)

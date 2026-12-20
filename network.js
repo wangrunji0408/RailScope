@@ -4,6 +4,16 @@ import { minimum, motion, meters } from './public/motion.js'
 
 const routes = JSON.parse(readFileSync('plans/routes.json'))
 const { cells, pois } = JSON.parse(readFileSync('plans/geography.json'))
+// Beijing track diagram v2.8.0: outer line, inner line. Both are ordered
+// in the same direction in routes.json. Each pair below shares one island.
+const crossPlatform = {
+  国家图书馆: ['4', '9'],
+  北京西站: ['9', '7'],
+  郭公庄: ['房山', '9'],
+  朱辛庄: ['昌平', '8'],
+  阎村东: ['燕房', '房山'],
+  东坝北: ['3', '12'],
+}
 // Fast service: passing loop and passenger stops in running order.
 const fastPlans = {
   4: [
@@ -60,19 +70,28 @@ export function expand(plan, mixed) {
         const count = s.axes.reduce((sum, a) => sum + a.platforms.length, 0)
         const platforms = (fastPlans[id]?.[0] === title ? [1, 3, 4, 2] : [1, 2]).map((i) => String(i + count))
         const axis = {
+          pos: [x, y],
           ends: [id + 'A', id + 'B'],
           platforms,
           layout: ['西郊', '亦庄T1'].includes(id) ? 'side' : 'island',
         }
         s.axes.push(axis)
+        // The T3 island is a dead end. Both services reverse on the same
+        // platform and use the same pair of rails up to the southern turnout.
+        if (id === '首都机场' && title === '3号航站楼') axis.stub = [116.610023, 40.04955]
         entry = { s, axis }
       }
       if (seq.length) {
         const a = seq.at(-1).s,
           b = s
-        const lerp = (t) => a.pos.map((v, j) => +(v + t * (b.pos[j] - v)).toFixed(6))
+        const lerp = (t) => seq.at(-1).axis.pos.map((v, j) => +(v + t * (entry.axis.pos[j] - v)).toFixed(6))
         const controls = (prev === index - 1 && data.controls[prev]) || [lerp(0.333), lerp(0.667)]
         const link = { id: id + '-' + index, a: [a.id, id + 'B'], b: [b.id, id + 'A'], tracks: 2, controls }
+        if (entry.axis.stub) link.controls = [controls[0], [116.6115, 40.0397]]
+        if (seq.at(-1).axis.stub) {
+          link.a[1] = id + 'A'
+          link.controls = [[116.6149, 40.01705], controls[1]]
+        }
         plan.links.push(link)
         links.push(link)
       }
@@ -81,7 +100,20 @@ export function expand(plan, mixed) {
     }
     items.push({ line, seq, links })
   }
-  for (const s of plan.stations) s.hub = s.axes.length > 1
+  for (const s of plan.stations) {
+    s.hub = s.axes.length > 1
+    const pair = crossPlatform[s.name]
+    if (!pair) continue
+    const [outer, inner] = pair.map((id) => s.axes.find((a) => a.ends[0] === id + 'A'))
+    const [a, b] = outer.platforms,
+      [c, d] = inner.platforms
+    s.islands = [
+      [a, c],
+      [d, b],
+    ]
+    const center = outer.pos.map((v, i) => (v + inner.pos[i]) / 2)
+    outer.pos = inner.pos = center
+  }
   network(plan)
   for (const item of items) schedule(item, mixed && fastPlans[item.line.id])
   plan.demand = { seed: 20260714, count: 8000000, batch: 25 }
@@ -103,7 +135,11 @@ function schedule({ line, seq, links }, fast) {
       const p =
         axis.platforms[express && axis.platforms.length === 4 ? 1 + dir : dir ? axis.platforms.length - 1 : 0]
       const row = { at: s.id, p }
-      if (i < n) Object.assign(row, { link: rail[i].id, track: dir })
+      if (i < n) {
+        const link = rail[i]
+        const reverse = link.a[1] === line.id + 'A'
+        Object.assign(row, { link: link.id, track: reverse ? 1 - dir : dir })
+      }
       if (express && !calls.has(s.name)) row.pass = true
       return row
     })
@@ -233,8 +269,12 @@ function schedule({ line, seq, links }, fast) {
       const busy = new Map(),
         patterns = new Map(),
         count = [0, 0]
-      function reserve(index, blocks) {
-        for (const p of seq[index].axis.platforms) {
+      function reserve(index, blocks, dir) {
+        const { s, axis } = seq[index]
+        // Alternate originating and turning duties between the two islands.
+        // Keep a complete cycle on its assigned terminal face.
+        const order = dir && s.islands ? [...axis.platforms].reverse() : axis.platforms
+        for (const p of order) {
           const key = index + ':' + p,
             used = busy.get(key) ?? []
           if (blocks.some(([a, b]) => used.some(([u, v]) => a < v + 4 && b + 4 > u))) continue
@@ -243,8 +283,8 @@ function schedule({ line, seq, links }, fast) {
         }
       }
       for (const { d, kind, times, path } of candidates.sort((a, b) => a.t - b.t)) {
-        const first = reserve(d ? n : 0, [times[0], times[2 * n]])
-        const turn = reserve(d ? 0 : n, [times[n]])
+        const first = reserve(d ? n : 0, [times[0], times[2 * n]], d)
+        const turn = reserve(d ? 0 : n, [times[n]], d)
         if (!first || !turn) {
           feasible = false
           break

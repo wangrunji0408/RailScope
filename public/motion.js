@@ -13,15 +13,29 @@ export function meters([x, y], [u, v]) {
     )
   )
 }
-export function curve(a, b, [c, d]) {
-  const pts = [],
+export function linkCurve(stations, link) {
+  const [a, b] = [link.a, link.b].map(([id, port]) => {
+    const station = stations.get(id)
+    const axis = station.axes.find((axis) => axis.ends.includes(port))
+    return { pos: axis.pos ?? station.pos, stub: axis.stub }
+  })
+  return curve(a.pos, b.pos, link.controls, a.stub, b.stub)
+}
+export function curve(from, to, [c, d], aStub, bStub) {
+  const a = aStub ?? from,
+    b = bStub ?? to
+  const pts = aStub ? [from] : [],
     arc = [0]
+  function append(pos) {
+    if (pts.length) arc.push(arc.at(-1) + meters(pts.at(-1), pos))
+    pts.push(pos)
+  }
   for (let i = 0; i <= 64; i++) {
     const t = i / 64,
       s = 1 - t
-    pts.push(a.map((v, j) => v * s ** 3 + 3 * c[j] * s * s * t + 3 * d[j] * s * t * t + b[j] * t ** 3))
-    if (i) arc.push(arc[i - 1] + meters(pts[i - 1], pts[i]))
+    append(a.map((v, j) => v * s ** 3 + 3 * c[j] * s * s * t + 3 * d[j] * s * t * t + b[j] * t ** 3))
   }
+  if (bStub) append(to)
   return { pts, arc, length: arc.at(-1) }
 }
 export function onCurve({ arc, pts, length }, distance) {

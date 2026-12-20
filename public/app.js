@@ -1,4 +1,5 @@
 import { metrics } from './metrics.js'
+import { platformAreas } from './track-layout.js'
 import { createMap, live, prepare } from './map.js'
 import { marey } from './marey.js'
 const $ = (s) => document.querySelector(s),
@@ -114,7 +115,12 @@ function selectLine(first) {
       : '') +
     '<span><b class="circle"></b>车站</span><span><b class="circle hub"></b>换乘站</span><span class="detail-key"><b class="platform-key"></b>站台</span><span class="detail-key"><b class="rail-key"></b>轨道</span>'
   const mapped = lineFilter
-    ? stations.map((s) => ({ ...s, color, axes: s.axes.filter((a) => a.line === lineFilter) }))
+    ? stations.map((s) => ({
+        ...s,
+        color,
+        allAxes: s.axes,
+        axes: s.axes.filter((a) => a.line === lineFilter),
+      }))
     : stations
   map.show({ ...visibleSim, stations: mapped }, first)
 }
@@ -252,7 +258,7 @@ function renderList() {
   if (added) icons()
 }
 
-function openDetail(type, id) {
+function openDetail(type, id, clickedPos) {
   if (view !== 'monitor') {
     location.hash = 'monitor'
     page('monitor')
@@ -270,7 +276,12 @@ function openDetail(type, id) {
   const root = $('#detail')
   root.hidden = false
   root.scrollTop = 0
-  const coord = type === 'station' ? sim.byId.get(id).pos : runs.find((r) => r.t.id === id)?.pos
+  let coord = clickedPos
+  if (type === 'station' && !coord) {
+    const s = sim.byId.get(id)
+    const axes = s.axes.filter((a) => !lineFilter || a.line === lineFilter)
+    coord = [0, 1].map((j) => axes.reduce((sum, a) => sum + (a.pos ?? s.pos)[j], 0) / axes.length)
+  } else if (type === 'train') coord = runs.find((r) => r.t.id === id)?.pos
   if (coord) map.focus(coord, type === 'station')
   const header =
     '<h2><button id="back">' + ico('arrow-left') + (type === 'station' ? lineName(id) : esc(id)) + '</button>'
@@ -335,18 +346,28 @@ function openDetail(type, id) {
     }
     calls.sort((a, b) => a.c[0] - b.c[0])
     let html = header + '<small></small></h2><section><h3>月台占用</h3>'
-    for (const axis of s.axes) {
+    for (const axis of platformAreas(s)) {
       html +=
         '<div class="platform"><p class="muted">' +
         esc(axis.lineName || axis.ends.join(' ↔ ')) +
         ' · ' +
-        (axis.layout === 'side' ? '侧式' : '岛式') +
+        (axis.shared ? '双岛四线' : axis.layout === 'side' ? '侧式' : '岛式') +
         '</p>'
-      const isle = '<div class="isle">站台</div>'
+      const isle = '<div class="isle">' + (axis.shared ? '同台换乘' : '站台') + '</div>'
       axis.platforms.forEach((p, j) => {
         const side = axis.layout === 'side'
         if (side && j % 2 === 0) html += isle
-        html += '<div class="track" data-face="' + esc(p) + '">' + esc(p) + ' 号月台 <b></b></div>'
+        const owner = axis.shared?.find((a) => a.platforms.includes(p))
+        const prefix = owner ? esc(owner.lineName) + ' · ' : ''
+        html +=
+          '<div class="track" style="border-color:' +
+          esc(owner?.color ?? axis.color) +
+          '" data-face="' +
+          esc(p) +
+          '">' +
+          prefix +
+          esc(p) +
+          ' 号月台 <b></b></div>'
         if (side ? j % 2 === 1 : j % 2 === 0) html += isle
       })
       html += '</div>'

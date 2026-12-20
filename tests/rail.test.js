@@ -255,3 +255,117 @@ test('花庄弯道两方向的车头都沿实际行驶方向', () => {
     }
   }
 })
+
+test('双岛换乘只允许同一岛的乘客赶上 30 秒后的发车', () => {
+  const plan = example(),
+    hub = plan.stations[1]
+  hub.axes = [
+    { ends: ['W', 'E'], platforms: ['1', '2'], layout: 'island' },
+    { ends: ['west', 'east'], platforms: ['3', '4'], layout: 'island' },
+  ]
+  hub.islands = [
+    ['1', '3'],
+    ['4', '2'],
+  ]
+  plan.links[1].a[1] = 'east'
+  plan.lines = ['A', 'B'].map((id, i) => {
+    const next = i ? 'C' : 'B',
+      p = i ? '3' : '1'
+    return {
+      id,
+      kmh: 80,
+      patterns: [
+        {
+          id,
+          kind: '普通',
+          path: [
+            { at: id, p, link: id, track: 0 },
+            { at: next, p: '1', link: id, track: 1 },
+            { at: id, p },
+          ],
+          trips: [
+            {
+              id,
+              times: [
+                [0, 10],
+                [110, 130],
+                [230, 240],
+              ].map((row) => row.map((t) => t + 130 * i)),
+            },
+          ],
+        },
+      ],
+    }
+  })
+  plan.demand.events = [[0, 'A', 'C', 10]]
+  assert.equal(simulate(plan).stats.completed, 10)
+  const path = plan.lines[1].patterns[0].path
+  path[0].p = path[2].p = '4'
+  assert.equal(simulate(plan).stats.completed, 0)
+})
+
+test('六座双岛换乘站使用两座共用岛，平安里三线各自定位', () => {
+  const sim = mixedScenario()
+  prepare(sim)
+  const project = ([x, y]) => [x * 93206, -y * 121660]
+  const layout = trackLayout(sim, project, 17)
+  const shared = layout.axes.filter((a) => a.axis.shared)
+  assert.equal(shared.length, 6)
+  for (const { s, decks } of shared) {
+    assert.equal(decks.length, 2)
+    const calls = new Set(sim.patterns.flatMap((p) => p.path.filter((r) => r.at === s.id).map((r) => r.p)))
+    for (const { faces } of decks) {
+      assert.ok(faces.every((face) => calls.has(face)))
+      assert.equal(new Set(faces.map((f) => s.axes.find((a) => a.platforms.includes(f)).line)).size, 2)
+    }
+  }
+  const library = layout.axes.filter((a) => a.s.name === '国家图书馆')
+  assert.equal(library.length, 2)
+  assert.deepEqual(
+    library[0].axis.platforms.map((p) => library[0].s.axes.find((a) => a.platforms.includes(p)).line),
+    ['4', '9', '9', '4'],
+  )
+  assert.equal(library[1].axis.line, '16')
+  const areas = layout.axes.filter((a) => a.s.name === '平安里')
+  const west = areas.find((a) => a.axis.line === '19')
+  assert.ok(areas.filter((a) => a !== west).every((a) => a.center[0] - west.center[0] > 300))
+  assert.equal(layout.axisAt(...west.center).axis.line, '19')
+  const p = sim.patterns.find((p) => p.line === '19'),
+    i = p.path.findIndex((r) => r.at === west.s.id)
+  const trip = sim.trips.find((t) => t.pattern === sim.patterns.indexOf(p))
+  assert.deepEqual(live(sim, trip.clock[i][0]).find((r) => r.t === trip).pos, west.axis.pos)
+})
+
+test('3号航站楼经原股道驶出，颐和园西门两侧平行股道等距', () => {
+  const sim = mixedScenario()
+  prepare(sim)
+  const layout = trackLayout(sim, ([x, y]) => [x * 93206, -y * 121660], 17)
+  const t3 = layout.axes.find((a) => a.s.name === '3号航站楼')
+  assert.equal(t3.open.size, 1)
+  for (const p of sim.patterns.filter((p) => p.line === '首都机场')) {
+    for (const [i, row] of p.path.entries())
+      if (row.at === t3.s.id) {
+        const a = sim.rail.get(p.path[i - 1].link),
+          b = sim.rail.get(row.link)
+        for (const dist of [30, 120, 210]) {
+          const [x, y] = layout.position(p, i - 1, 1 - dist / a.length),
+            [u, v] = layout.position(p, i, dist / b.length)
+          assert.ok(Math.hypot(x - u, y - v) < 1)
+        }
+      }
+  }
+  for (const { a, b, start, end } of layout.links.values()) {
+    for (const [port, side] of [
+      [a, start],
+      [b, end],
+    ])
+      if (port.track.s.name === '颐和园西门') {
+        for (let step = 0; step <= 20; step++) {
+          const t = side.nose + ((side.extent - side.nose) * step) / 20
+          const [x, y] = side.at(0, '1', t),
+            [u, v] = side.at(1, '2', t)
+          assert.ok(Math.abs(Math.hypot(x - u, y - v) - layout.pitch) < 1e-4)
+        }
+      }
+  }
+})

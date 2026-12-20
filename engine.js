@@ -1,4 +1,4 @@
-import { curve, minimum, motion } from './public/motion.js'
+import { linkCurve, meters, minimum, motion } from './public/motion.js'
 import { lineColor } from './public/colors.js'
 
 function check(ok, msg) {
@@ -21,6 +21,8 @@ export function network(plan) {
     const ports = new Set(),
       platforms = new Set()
     for (const a of s.axes) {
+      if (a.pos) check(point(a.pos), s.id + ' 站台坐标无效')
+      if (a.stub) check(point(a.stub) && meters(a.pos ?? s.pos, a.stub) > 0, s.id + ' 尽头站道岔坐标错误')
       check(
         a.ends.length === 2 && a.platforms.length && ['island', 'side'].includes(a.layout),
         s.id + ' 月台配置错误',
@@ -35,19 +37,45 @@ export function network(plan) {
         }
     }
     check(platforms.size, s.id + ' 缺少月台')
+    if (s.islands) {
+      const faces = s.islands.flat()
+      check(
+        s.islands.length === 2 &&
+          s.islands.every((pair) => pair.length === 2) &&
+          new Set(faces).size === 4 &&
+          faces.every((p) => platforms.has(p)),
+        s.id + ' 同台换乘月台错误',
+      )
+      const [a, b, c, d] = faces
+      for (const [u, v] of [
+        [a, d],
+        [b, c],
+      ]) {
+        check(
+          s.axes.some(
+            (axis) =>
+              axis.layout === 'island' &&
+              axis.platforms.length === 2 &&
+              axis.platforms[0] === u &&
+              axis.platforms[1] === v,
+          ),
+          s.id + ' 同台换乘方向错误',
+        )
+      }
+    }
     s.capacity = platforms.size * 1000
   }
   for (const l of links.values()) {
-    for (const [s, p] of [l.a, l.b])
-      check(
-        stations.get(s)?.axes.some((a) => a.ends.includes(p)),
-        l.id + ' 接入点不存在',
-      )
+    for (const [s, p] of [l.a, l.b]) {
+      const axis = stations.get(s)?.axes.find((a) => a.ends.includes(p))
+      check(axis, l.id + ' 接入点不存在')
+      if (axis.stub) check(axis.ends[0] === p, s + ' 尽头站止挡端不可接入')
+    }
     check(
       l.controls.length === 2 && l.controls.every(point) && Number.isInteger(l.tracks) && l.tracks > 0,
       l.id + ' 曲线或轨道错误',
     )
-    l.length = curve(stations.get(l.a[0]).pos, stations.get(l.b[0]).pos, l.controls).length
+    l.length = linkCurve(stations, l).length
     check(l.length > 0, l.id + ' 长度为零')
   }
   return { stations, links }
@@ -158,6 +186,22 @@ export function compile(plan) {
           for (let i = start; i < end; i++) {
             const r = path[i],
               l = net.links.get(r.link)
+            // Different links can share the same physical stub. Reserve its
+            // rail in station order, even when the link is oriented backwards.
+            for (const [side, [station, port]] of [l.a, l.b].entries()) {
+              const s = net.stations.get(station)
+              const axis = s.axes.find((a) => a.ends.includes(port))
+              if (!axis.stub) continue
+              const length = meters(axis.pos ?? s.pos, axis.stub)
+              const first = station === r.at ? x : x + l.length - length
+              const lane = side ? r.track : l.tracks - 1 - r.track
+              reserve(
+                ['尽头线', station, port, lane],
+                dep + run.time(Math.max(0, first)),
+                dep + run.time(Math.min(d, first + length)),
+                id,
+              )
+            }
             x += l.length
             if (i + 1 < end) {
               const t = dep + run.time(x)
