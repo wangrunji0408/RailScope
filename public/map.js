@@ -2,6 +2,7 @@ import { linkCurve, onCurve, motion } from './motion.js'
 import { detailZoom, trackLayout, drawTracks } from './track-layout.js'
 const $ = (id) => document.getElementById(id)
 const fallback = '#526582'
+const detailTrainLength = 56
 const ll = ([x, y]) => [y, x]
 const places = [
   ['石景山区', 116.208, 39.947],
@@ -414,8 +415,10 @@ export function createMap(select) {
     ctx.clearRect(0, 0, w, h)
     if (!$('trains').checked) return
     tr = detail ? detail.markers(runs, selected) : trainMarkers(sim, runs, pixel, map.getZoom(), selected)
+    const length = detail ? detailTrainLength : 20
     for (const { x, y, angle, active, scale, express, color } of tr) {
-      if (x < -50 || y < -50 || x > w + 50 || y > h + 50) continue
+      const margin = (length / 2 + 6) * scale
+      if (x < -margin || y < -margin || x > w + margin || y > h + margin) continue
       ctx.save()
       ctx.translate(x, y)
       ctx.rotate(angle)
@@ -427,7 +430,6 @@ export function createMap(select) {
       ctx.fillStyle = express ? '#fff' : color
       ctx.strokeStyle = 'white'
       ctx.lineWidth = express ? 4 : 1.7
-      const length = detail ? Math.min(80, detail.pitch * 2.1) : 20
       ctx.beginPath()
       ctx.roundRect(-length / 2, -6.5, length, 13, 5)
       ctx.fill()
@@ -437,7 +439,7 @@ export function createMap(select) {
         ctx.lineWidth = 2
         ctx.stroke()
       }
-      if (detail && length > 32) {
+      if (detail && scale > 0.45) {
         ctx.fillStyle = ctx.strokeStyle
         for (let i = 8; i < length / 2 - 4; i += 5) {
           ctx.fillRect(i, -3.5, 3, 7)
@@ -465,7 +467,7 @@ export function createMap(select) {
         dy = y - o.y
       const c = Math.cos(o.angle),
         s = Math.sin(o.angle)
-      const half = detail ? Math.min(40, detail.pitch * 1.05) : 10
+      const half = detail ? detailTrainLength / 2 : 10
       return Math.abs(dx * c + dy * s) <= (half + 1) * o.scale && Math.abs(dy * c - dx * s) <= 7.5 * o.scale
     })
     return train

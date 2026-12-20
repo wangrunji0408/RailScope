@@ -38,7 +38,7 @@ function section(axis, pitch) {
   }
   for (const { center, size, faces } of rows) {
     const y = (width / 2 - center) * pitch
-    if (Array.isArray(faces)) decks.push({ y, height: size * pitch - 2, faces })
+    if (Array.isArray(faces)) decks.push({ y, height: (size - 0.1) * pitch, faces })
     else lanes.set(faces, y)
   }
   return { decks, lanes, radius: (width * pitch) / 2 }
@@ -90,7 +90,8 @@ export function platformAreas(s) {
   ]
 }
 export function trackLayout(sim, pixel, zoom) {
-  const pitch = clamp(9 * 2 ** ((zoom - 14) * 0.47), 9, 38)
+  // One geographic scale for all dimensions, including fractional zoom.
+  const pitch = 16 * 2 ** (zoom - 17)
   const axes = [],
     ports = new Map()
   for (const s of sim.stations) {
@@ -155,11 +156,7 @@ export function trackLayout(sim, pixel, zoom) {
     track.half = Math.min(
       axis.stub ? Math.hypot(...add(pixel(axis.stub), track.center, -1)) * 0.6 : Infinity,
       track.shortest * 0.235,
-      clamp(
-        (90 * 256 * 2 ** zoom) / (40030174 * Math.cos(((axis.pos ?? s.pos)[1] * Math.PI) / 180)),
-        21,
-        360,
-      ),
+      (90 * 256 * 2 ** zoom) / (40030174 * Math.cos(((axis.pos ?? s.pos)[1] * Math.PI) / 180)),
     )
     track.xy = (x, y) => add(add(track.center, track.heading, x), track.side, y)
   }
@@ -249,7 +246,7 @@ export function trackLayout(sim, pixel, zoom) {
         const f = incoming ? 1 : ratio
         const [x, y] = position(p, leg, f)
         const [dx, dy] = add(position(p, leg, f + 0.0001), position(p, leg, f - 0.0001), -1)
-        const scale = clamp(pitch / 18, 0.52, 1.16)
+        const scale = pitch / 18
         return {
           x,
           y,
@@ -321,25 +318,25 @@ export function drawTracks(g, layout, labels, w, h) {
       }
     }
   g.save()
-  const width = clamp(pitch * 0.29, 2.5, 8)
+  const width = pitch * 0.32
   const stroke = (path, color, width) => {
     g.strokeStyle = color
     g.lineWidth = width
     g.stroke(path)
   }
   for (const [color, path] of routes) {
-    stroke(path, '#ffffffea', width + 5)
+    stroke(path, '#ffffffea', pitch * 0.56)
     if (pitch > 14) {
       g.lineCap = 'butt'
-      g.setLineDash([2, Math.max(4, pitch * 0.25)])
-      stroke(path, '#99a0ab', width + 4)
+      g.setLineDash([pitch * 0.1, pitch * 0.25])
+      stroke(path, '#99a0ab', pitch * 0.52)
       g.setLineDash([])
       g.lineCap = 'round'
     }
     stroke(path, color, width)
-    if (pitch >= 13) stroke(path, '#f9f8f6', Math.max(1, width - 3))
+    if (pitch >= 13) stroke(path, '#f9f8f6', pitch * 0.16)
   }
-  stroke(buffers, '#26374b', 3)
+  stroke(buffers, '#26374b', pitch * 0.17)
   const labelCenters = new Map()
   for (const { s, center, heading, half, radius, axis, decks, lanes } of axes) {
     const [x, y] = center
@@ -361,15 +358,16 @@ export function drawTracks(g, layout, labels, w, h) {
       g.save()
       g.translate(0, dy)
       g.beginPath()
-      g.roundRect(-half, -height / 2, half * 2, height, Math.min(5, height / 3))
+      g.roundRect(-half, -height / 2, half * 2, height, height * 0.15)
       g.fillStyle = '#e0e5eb'
       g.fill()
-      g.lineWidth = 1
+      g.lineWidth = pitch * 0.06
       g.strokeStyle = '#718195'
       g.stroke()
       if (half > 45 && height > 17) {
         g.fillStyle = '#9ba8b7'
-        for (let i = -4; i <= 4; i++) g.fillRect(3 * i - 1, -height * 0.2, 2, height * 0.4)
+        for (let i = -4; i <= 4; i++)
+          g.fillRect(((3 * i - 1) * pitch) / 18, -height * 0.2, pitch / 9, height * 0.4)
       }
       for (const [i, id] of faces.entries()) {
         const faceColor = axis.shared
@@ -377,7 +375,8 @@ export function drawTracks(g, layout, labels, w, h) {
           : color
         const sign = Math.sign(lanes.get(id) - dy)
         g.fillStyle = '#eaa826'
-        g.fillRect(-half + 3, sign * (height / 2 - 3) - 1, 2 * half - 6, 2)
+        const inset = pitch / 6
+        g.fillRect(-half + inset, sign * (height / 2 - inset) - pitch / 18, 2 * (half - inset), pitch / 9)
         if (height < 15 || half < 19) continue
         g.save()
         const cx = faces.length === 2 ? (i ? 1 : -1) * half * 0.56 : -half * 0.55

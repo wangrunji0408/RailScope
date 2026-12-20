@@ -399,3 +399,25 @@ test('3号航站楼经原股道驶出，颐和园西门两侧平行股道等距'
       }
   }
 })
+
+test('三元桥站台、轨距、进站曲线与列车在各级缩放下保持比例', () => {
+  const sim = mixedScenario()
+  prepare(sim)
+  const station = sim.stations.find((s) => s.name === '三元桥')
+  const p = sim.patterns.find((p) => p.line === '10')
+  const i = p.path.findIndex((r) => r.at === station.id)
+  function dimensions(z) {
+    const k = 2 ** (z - 17)
+    const layout = trackLayout(
+      sim,
+      ([x, y]) => [(x - station.pos[0]) * 93206 * k, (station.pos[1] - y) * 121660 * k],
+      z,
+    )
+    const a = layout.axes.find((a) => a.s === station)
+    const [m] = layout.markers([{ p, i, ratio: 0.12, t: { id: 'test' }, dwell: 1 }])
+    return [a.half, a.radius, a.decks[0].height, ...a.lanes.values(), m.x, m.y, m.scale].map((v) => v / k)
+  }
+  const ref = dimensions(17)
+  for (const z of [14, 15, 16.35, 18, 19])
+    dimensions(z).forEach((v, j) => assert.ok(Math.abs(v - ref[j]) < 1e-5))
+})
