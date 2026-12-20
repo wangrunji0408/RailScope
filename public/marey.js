@@ -23,7 +23,7 @@ export function marey(root, sim, time, { esc, clock, openDetail, lineFilter }) {
       )
       .join('') +
     '</div></div>' +
-    '<div class="dispatch"><div class="sheet marey"><div class="spaced"><div class="pair"><b style="color:var(--route)">━ 普通</b><b style="color:var(--route)">┅ 特急</b><span class="muted">点选车次查看逐站时刻</span></div><div id="chosen"></div></div><canvas></canvas><div class="tip" hidden></div><div class="timebar"><small>00:00</small><input aria-label="平移时间轴" type="range" min="0" step="1"><small>24:00</small></div></div><div class="sheet timetable"></div></div>'
+    '<div class="dispatch"><div class="sheet marey"><div class="spaced"><div class="pair"><b style="color:var(--route)">─ 普通</b><b style="color:var(--route)">━ 特急</b><span class="muted">点选车次查看逐站时刻</span></div><div id="chosen"></div></div><canvas></canvas><div class="tip" hidden></div><div class="timebar"><small>00:00</small><input aria-label="平移时间轴" type="range" min="0" step="1"><small>24:00</small></div></div><div class="sheet timetable"></div></div>'
   const canvas = $('canvas'),
     ctx = canvas.getContext('2d'),
     slider = $('input'),
@@ -217,8 +217,7 @@ export function marey(root, sim, time, { esc, clock, openDetail, lineFilter }) {
             ? max
             : dist.get(p.path[i].at),
         )
-      ctx.setLineDash(express ? [6, 3] : [])
-      ctx.lineWidth = selected === t ? 2.8 : span > 14400 ? 0.85 : express ? 2.1 : 1.25
+      ctx.lineWidth = selected === t ? 2.8 : span > 14400 ? (express ? 1.3 : 0.85) : express ? 2.1 : 1.25
       ctx.globalAlpha = selected && t !== selected ? 0.19 : span > 14400 ? 0.59 : express ? 1 : 0.65
       ctx.beginPath()
       let started = false
