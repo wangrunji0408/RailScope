@@ -1,7 +1,7 @@
 import { expand } from './network.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { network, route, compile } from './engine.js'
-import { minimum, meters } from './public/motion.js'
+import { minimum, meters, catchmentMeters } from './public/motion.js'
 const { cells, pois } = JSON.parse(readFileSync('plans/geography.json'))
 const stops = JSON.parse(readFileSync('plans/stops.json'))
 const express =
@@ -12,7 +12,7 @@ const hubs =
   '苹果园 公主坟 军事博物馆 木樨地 复兴门 西单 王府井 东单 建国门 国贸 大望路 花庄 环球度假区'.split(' ')
 const stations = stops.map(([name, x, y], i) => {
   const pos = [x, y]
-  const influence = (p) => Math.max(0, 1 - meters(pos, p) / 1800)
+  const influence = (p) => Math.max(0, 1 - meters(pos, p) / catchmentMeters)
   const population = Math.round(cells.reduce((n, p) => n + p[2] * influence(p), 0))
   const jobs = Math.round(pois.reduce((n, p) => n + influence(p), 0))
   return { id: 'S' + String(i + 1).padStart(2, '0'), name, pos, population, jobs, hub: hubs.includes(name) }

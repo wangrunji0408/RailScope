@@ -1,4 +1,4 @@
-import { linkCurve, onCurve, motion } from './motion.js'
+import { linkCurve, onCurve, motion, catchmentMeters } from './motion.js'
 import { detailZoom, trackLayout, drawTracks } from './track-layout.js'
 const $ = (id) => document.getElementById(id)
 const fallback = '#526582'
@@ -303,18 +303,22 @@ export function createMap(select) {
     g.lineCap = g.lineJoin = 'round'
     if (local) drawCity(z)
     pos = sim.stations.map((s) => ({ s, xy: pixel(s.axes[0]?.pos ?? s.pos) }))
-    if ($('population').checked)
-      for (const {
-        s,
-        xy: [x, y],
-      } of pos) {
-        const r = Math.max(1, Math.sqrt(s.population || 0) * 0.2)
+    if ($('population').checked) {
+      // Match the demand model's station center and catchment in ground meters.
+      const equatorRadius = (catchmentMeters * map.options.crs.scale(z)) / (2 * Math.PI * L.CRS.Earth.R)
+      for (const s of sim.stations) {
+        if (!(s.population > 0)) continue
+        const [x, y] = pixel(s.pos)
+        const r = equatorRadius / Math.cos((s.pos[1] * Math.PI) / 180)
+        if (x + r < 0 || y + r < 0 || x - r > w || y - r > h) continue
         const heat = g.createRadialGradient(x, y, 0, x, y, r)
-        heat.addColorStop(0, '#f6593790')
+        const alpha = Math.min(0.8, 0.55 * Math.sqrt(s.population / 100000))
+        heat.addColorStop(0, 'rgba(246,89,55,' + alpha + ')')
         heat.addColorStop(1, '#f5a23c00')
         g.fillStyle = heat
         g.fillRect(x - r, y - r, 2 * r, 2 * r)
       }
+    }
     detail = z >= detailZoom ? trackLayout(sim, pixel, z) : null
     $('legend').classList.toggle('tracks', !!detail)
     if (detail) {

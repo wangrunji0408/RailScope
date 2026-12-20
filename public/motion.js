@@ -1,3 +1,4 @@
+export const catchmentMeters = 1800
 export function meters([x, y], [u, v]) {
   const k = Math.PI / 180
   return (

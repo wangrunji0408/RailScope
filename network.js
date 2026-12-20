@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { network } from './engine.js'
-import { minimum, motion, meters } from './public/motion.js'
+import { minimum, motion, meters, catchmentMeters } from './public/motion.js'
 
 const routes = JSON.parse(readFileSync('plans/routes.json'))
 const { cells, pois } = JSON.parse(readFileSync('plans/geography.json'))
@@ -57,7 +57,7 @@ export function expand(plan, mixed) {
       const title = raw.replace('未来科技城', '未来科学城').replace('首都机场', '')
       if (!byName.has(title)) {
         const pos = [x, y],
-          w = (p) => Math.max(0, 1 - meters(pos, p) / 1800)
+          w = (p) => Math.max(0, 1 - meters(pos, p) / catchmentMeters)
         const population = Math.round(cells.reduce((sum, p) => sum + p[2] * w(p), 0))
         const jobs = Math.round(pois.reduce((sum, p) => sum + w(p), 0))
         const station = { name: title, id: 'S' + (plan.stations.length + 1), pos, axes: [], population, jobs }
