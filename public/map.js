@@ -236,7 +236,7 @@ export function createMap(select) {
     map.invalidateSize()
     redraw()
   }
-  fetch('/data/beijing.json')
+  fetch('./data/beijing.json')
     .then((r) => r.json())
     .then((data) => {
       geography = {}

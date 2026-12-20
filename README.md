@@ -1,5 +1,7 @@
 # RailScope · 轨道沙盘
 
+[在线运行](https://wangrunji0408.github.io/RailScope/) · [时刻表](https://wangrunji0408.github.io/RailScope/#marey) · [指标统计](https://wangrunji0408.github.io/RailScope/#metrics)
+
 面向 Agent 的铁路排班模拟器。内置北京轨道交通 28 条运营线路、424 个车站和两套全天时刻表。Agent 用 JSON 设计线路、排班并评分，浏览器提供只读回放。
 
 安装 Node.js 22+，在项目根目录运行：

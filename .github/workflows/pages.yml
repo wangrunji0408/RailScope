@@ -1,0 +1,40 @@
+name: Deploy RailScope
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run simulate
+      - name: Bundle browser dependencies
+        run: |
+          cp node_modules/leaflet/dist/leaflet.{css,js} public/
+          cp -R node_modules/leaflet/dist/images public/
+          cp node_modules/lucide/dist/umd/lucide.min.js public/icons.js
+          cp node_modules/leaflet/LICENSE public/leaflet-license.txt
+          cp node_modules/lucide/LICENSE public/lucide-license.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4

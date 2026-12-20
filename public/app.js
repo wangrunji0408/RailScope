@@ -11,7 +11,7 @@ const ico = (x) => '<i data-lucide="' + x + '"></i>',
 const format = (n) => n.toLocaleString('en-US')
 const pad = (n) => String(Math.floor(n)).padStart(2, '0')
 const clock = (t) => [t / 3600, (t / 60) % 60, t % 60].map(pad).join(':')
-const get = async (file) => (await fetch('/data/' + file + '.json')).json()
+const get = async (file) => (await fetch('./data/' + file + '.json')).json()
 const map = createMap(openDetail)
 let sim,
   time = 29700,
