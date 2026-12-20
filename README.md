@@ -82,6 +82,8 @@ npm test
 
 ## 数据
 
+- 地图图层「人口分布」覆盖全球，独立于车站和线路。数据来自 [欧盟委员会 JRC GHS-POP R2023A](https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php)，© European Union，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。采用 2020 年 30 角秒居住人口估算，按纬度折算为人/km²，重投影、对数分级并生成透明地图瓦片。缩放仅改变显示精度，颜色标尺固定。重建：安装 numpy、rasterio，运行 `python3 tools/population.py GHS_POP_E2020_GLOBE_R2023A_4326_30ss_V1_0.tif`。北京客流模拟仍使用下述 WorldPop 站区人口。
+
 - 参考 [NIMBY Rails 开发日志](https://carloscarrasco.com/nimby-rails-august-2021/) 的地理人口层思路，独立实现简化需求模型。站点取 [OpenStreetMap](https://www.openstreetmap.org/relation/1667140) 轨道节点；站区 1.8 km 内按距离线性衰减聚合人口与办公、商业、学校等 POI，POI 仅作就业吸引力代理。
 - 地图、轨道、站点和 POI：© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ODbL 1.0，原始数据来自 [Geofabrik 北京](https://download.geofabrik.de/asia/china/beijing/)。本项目所含 OSM 派生数据按 ODbL 1.0 提供。外地瓦片 © [CARTO](https://carto.com/attributions)。
 - 人口：[WorldPop 2020 China 1 km](https://data.worldpop.org/GIS/Population/Global_2000_2020_1km/2020/CHN/)，University of Southampton，CC BY 4.0。以 chn_ppp_2020_1km_Aggregated.tif 为输入。已包含抽取数据，日常运行不需要下载原始文件。若需重建，Python 安装 osmium、rasterio、shapely 2、numpy 后在项目根目录运行 `python3 tools/geography.py beijing-latest.osm.pbf chn_ppp_2020_1km_Aggregated.tif`，再运行 `python3 tools/stops.py`、`python3 tools/network.py beijing-latest.osm.pbf`、`npm run plans`、`npm run simulate`。OSM 持续更新，节点 ID 可能变化。

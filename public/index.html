@@ -48,7 +48,13 @@
           <div class="float" hidden id="choices">
             <label><input type="checkbox" checked id="labels" />车站名称</label>
             <label><input type="checkbox" checked id="trains" />运行列车</label>
-            <label><input type="checkbox" id="population" />站区人口</label>
+            <label><input type="checkbox" id="population" />人口分布</label>
+            <div class="density-key">
+              <small>2020 年 · 人/km²</small>
+              <div></div>
+              <span>0</span><span>1千</span><span>2万+</span>
+              <small id="popStatus"></small>
+            </div>
           </div>
         </div>
         <div id="tools">
@@ -65,16 +71,24 @@
           <div class="controls">
             <button id="pause" title="暂停或继续" aria-label="暂停或继续"><i data-lucide="pause"></i></button>
             <strong id="clock">08:15:00</strong><span id="day">第 1 天</span>
+            <div class="scrub">
+              <input type="range" aria-label="模拟时刻" min="0" max="86399" value="29700" id="seek" />
+              <div id="ticks"></div>
+            </div>
             <div id="rates"></div>
-          </div>
-          <div class="scrub">
-            <input type="range" aria-label="模拟时刻" min="0" max="86399" value="29700" id="seek" />
-            <div id="ticks"></div>
           </div>
         </div>
         <div class="attribution">
           <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ·
-          WorldPop <span id="carto"></span>
+          WorldPop
+          <a
+            id="popCredit"
+            hidden
+            href="https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php"
+            target="_blank"
+            >· GHSL © EU</a
+          >
+          <span id="carto"></span>
         </div>
       </section>
       <aside>

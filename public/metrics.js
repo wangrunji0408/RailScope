@@ -14,6 +14,7 @@ export function metrics(root, sim, { esc, format }) {
     series.slice(i * 4, i * 4 + 4).reduce((n, b) => n + b.completed, 0),
   )
   const max = Math.max(1, ...bins)
+  const peakFlow = Math.max(1, ...sim.metrics.map((m) => m.boarded))
   const rows = sim.metrics
     .map((m) => {
       const color = sim.patterns.find((p) => p.line === m.id).color
@@ -23,17 +24,16 @@ export function metrics(root, sim, { esc, format }) {
         '"></span>' +
         esc(m.name) +
         '</td>' +
-        [
-          m.departures - m.fast,
-          m.fast,
-          m.departures,
-          format(m.departures * 2500),
-          format(m.boarded),
-          (m.peak / 25).toFixed(1) + '%',
-        ]
+        [m.departures - m.fast, m.fast, m.departures, format(m.departures * 2500), format(m.boarded)]
           .map((v) => '<td>' + v + '</td>')
           .join('') +
-        '</tr>'
+        '<td class="flow-cell"><div class="flow-bar" aria-hidden="true"><i style="width:' +
+        (100 * m.boarded) / peakFlow +
+        '%;background:' +
+        color +
+        '"></i></div></td><td>' +
+        (m.peak / 25).toFixed(1) +
+        '%</td></tr>'
       )
     })
     .join('')
@@ -88,10 +88,10 @@ export function metrics(root, sim, { esc, format }) {
     ' 条线路 · ' +
     sim.stations.length +
     ' 站</small></h2><table><thead><tr>' +
-    ['线路', '普通', '特急', '单程班次', '全天运力', '上车人次', '最高满载率']
+    ['线路', '普通', '特急', '单程班次', '全天运力', '实际客流', '实际客流对比', '最高满载率']
       .map((s) => '<th>' + s + '</th>')
       .join('') +
     '</tr></thead><tbody>' +
     rows +
-    '</tbody></table><p class="note">全天运力 = 单程班次 × 2,500 人。换乘后再次上车计入上车人次，送达只统计一次。平均通勤按已送达乘客计算，包含候车、换乘与车内时间。客流为合成需求，非实测数据。</p></div>'
+    '</tbody></table><p class="note">全天运力 = 单程班次 × 2,500 人。实际客流按各线乘车人次统计，换乘后再次计入，送达只统计一次。平均通勤按已送达乘客计算，包含候车、换乘与车内时间。客流为合成需求，非实测数据。</p></div>'
 }

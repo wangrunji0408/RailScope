@@ -14,6 +14,7 @@ const mime = {
   '.css': 'text/css',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
 }
 const port = Number(process.env.PORT || 5173)
 http
