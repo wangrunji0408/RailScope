@@ -105,7 +105,7 @@ export function trainMarkers(sim, runs, pixel, zoom, selected) {
     const outgoing = path[i + 1] ? heading(i, ratio) : incoming
     const angle = dwell < 0.5 ? incoming : outgoing
     const normal = blend(incoming, outgoing, dwell)
-    const offset = (sim.network ? 2 : 5) + scale * (express ? 24 : 7)
+    const offset = (sim.network ? 2 : 5) + scale * 7
     const [x, y] = pixel(pos)
     const active = t.id === selected
     return {
@@ -120,32 +120,7 @@ export function trainMarkers(sim, runs, pixel, zoom, selected) {
     }
   })
 
-  // Curves, terminals and small screens can still bring two symbols together.
-  // Share the displacement instead of dropping either train from the hit list.
-  for (let pass = 0; pass < (sim.network ? 3 : 6); pass++) {
-    let moved = false
-    for (let i = 0; i < markers.length; i++) {
-      const a = markers[i]
-      for (let j = i + 1; j < markers.length; j++) {
-        const b = markers[j]
-        const dx = a.x - b.x,
-          dy = a.y - b.y
-        const limit = (a.scale + b.scale) * 10.5
-        if (Math.abs(dx) >= limit || Math.abs(dy) >= limit) continue
-        const d = Math.hypot(dx, dy)
-        if (d >= limit - 0.05) continue
-        const push = (limit - d) / 2
-        const sx = d ? (push * dx) / d : push,
-          sy = d ? (push * dy) / d : 0
-        a.x += sx
-        a.y += sy
-        b.x -= sx
-        b.y -= sy
-        moved = true
-      }
-    }
-    if (!moved) break
-  }
+  // Overlapping trains keep their positions; draw the selection last.
   return markers.sort((a, b) => Number(a.active) - Number(b.active))
 }
 
@@ -407,7 +382,7 @@ export function createMap(select) {
       if (sim.network && (z < 10.5 || (!big && z < 12))) continue
       const half = s.name.length * 6.4 + 4
       const sign = i % 2 ? 1 : -1
-      const gap = sim.patterns.some((p) => p.kind === '特急') ? 23 + 26 * markerScale(z) : 36
+      const gap = 36
       for (const dy of [sign * gap, -sign * gap, sign * (gap + 21), -sign * (gap + 21)]) {
         const cy = y + dy
         if (terminal && i && w < 600) {

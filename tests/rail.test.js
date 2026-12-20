@@ -57,18 +57,23 @@ test('同月台越行被拒，改用独立月台后无冲突', () => {
   const sim = compile(plan)
   assert.ok(Math.abs(sim.trips[1].clock[1][0] - 180) < 1e-5)
 })
-test('越行、折返、会车时两车始终可见，终到才退出', () => {
+test('越行允许车标重叠，折返、会车保留两车，终到才退出', () => {
   const sim = simulate(example())
   prepare(sim)
   const project = ([lon]) => [lon * 3000, 0]
   const passing = live(sim, sim.trips[1].clock[1][0])
   assert.ok(passing[0].stopped && passing[1].speed > 0)
+  for (const network of [true, false]) {
+    const markers = trainMarkers({ ...sim, network }, passing, project, 13, 'X')
+    assert.equal(markers[0].y, markers[1].y)
+    assert.ok(Math.abs(markers[0].x - markers[1].x) < 0.001)
+    assert.equal(markers.at(-1).id, 'X')
+  }
   for (const zoom of [9, 11, 15]) {
     for (let t = 175; t < 470; t++) {
       const markers = trainMarkers(sim, live(sim, t), project, zoom, 'L')
       assert.deepEqual(markers.map((m) => m.id).sort(), ['L', 'X'])
-      const [a, b] = markers
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10)
+      assert.equal(markers.at(-1).id, 'L')
     }
   }
   assert.deepEqual(
