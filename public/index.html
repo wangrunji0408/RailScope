@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RailScope · 轨道运行模拟</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/leaflet.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/leaflet.js"></script>
+    <script src="/icons.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/logo.svg" alt="" />RailScope</div>
+      <div class="divider"></div>
+      <button id="city" title="查看线路所在城市"><i data-lucide="map-pin"></i><span>北京</span></button>
+      <nav>
+        <button data-view="monitor" class="active"><i data-lucide="map"></i>运行地图</button>
+        <button data-view="marey"><i data-lucide="chart-spline"></i>时刻表</button>
+        <button data-view="metrics"><i data-lucide="chart-no-axes-combined"></i>指标统计</button>
+      </nav>
+      <div class="right">
+        <span class="status"><b></b><span>模拟运行中</span></span>
+        <div class="divider"></div>
+        <label class="plan"
+          ><i data-lucide="git-branch"></i
+          ><select id="scenario" aria-label="模拟方案"></select
+          ><i data-lucide="chevron-down"></i
+        ></label>
+      </div>
+    </header>
+    <main>
+      <section id="scene">
+        <div id="map"></div>
+        <canvas id="basemap"></canvas>
+        <canvas id="overlay"></canvas>
+        <div class="float route">
+          <div>
+            <strong id="badge">1</strong>
+            <select id="routeName" aria-label="地图线路"></select>
+            <span class="muted" id="length"></span>
+          </div>
+          <div id="ends"></div>
+        </div>
+        <div id="layers">
+          <button class="float sq" title="地图图层"><i data-lucide="layers"></i></button>
+          <div class="float" hidden id="choices">
+            <label><input type="checkbox" checked id="labels" />车站名称</label>
+            <label><input type="checkbox" checked id="trains" />运行列车</label>
+            <label><input type="checkbox" id="population" />站区人口</label>
+          </div>
+        </div>
+        <div id="tools">
+          <button class="float sq" id="locate" title="我的位置"><i data-lucide="locate-fixed"></i></button>
+          <button class="float sq" id="fit" title="全线视图"><i data-lucide="scan"></i></button>
+          <div class="float">
+            <button class="sq" id="plus" title="放大"><i data-lucide="plus"></i></button>
+            <button class="sq" id="minus" title="缩小"><i data-lucide="minus"></i></button>
+          </div>
+        </div>
+        <div id="legend" class="float"></div>
+        <div id="notice" hidden class="float"></div>
+        <div id="playback" class="float">
+          <div class="controls">
+            <button id="pause" title="暂停或继续" aria-label="暂停或继续"><i data-lucide="pause"></i></button>
+            <strong id="clock">08:15:00</strong><span id="day">第 1 天</span>
+            <div id="rates"></div>
+          </div>
+          <div class="scrub">
+            <input type="range" aria-label="模拟时刻" min="0" max="86399" value="29700" id="seek" />
+            <div id="ticks"></div>
+          </div>
+        </div>
+        <div class="attribution">
+          <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> ·
+          WorldPop <span id="carto"></span>
+        </div>
+      </section>
+      <aside>
+        <div id="summary">
+          <section class="kpi">
+            <h2>运营概览<span class="muted">全网 · 全天模拟</span></h2>
+            <div class="grid"></div>
+          </section>
+          <section class="graph">
+            <h2>客流趋势<span class="muted">人次 / 15 分钟</span></h2>
+            <div id="chart"></div>
+          </section>
+          <section class="fleet">
+            <div class="tabs">
+              <button class="active" data-list="runs">运行列车 <span></span></button
+              ><button data-list="stations">车站 <span></span></button
+              ><button id="search" aria-label="搜索"><i data-lucide="search"></i></button>
+            </div>
+            <input id="filter" hidden placeholder="搜索车次或站名" />
+            <div id="list"></div>
+          </section>
+        </div>
+        <div id="detail" hidden></div>
+      </aside>
+    </main>
+    <section id="page" hidden></section>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
