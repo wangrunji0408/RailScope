@@ -23,7 +23,7 @@ function section(axis, pitch) {
   }
   for (let i = 0; i < axis.platforms.length; i += 2) {
     const [a, b] = axis.platforms.slice(i, i + 2)
-    if (axis.layout === 'side' || !b) {
+    if (faceLayout(axis, a) === 'side' || !b) {
       row(1.15, [a])
       row(1, a)
       if (b) {
@@ -44,28 +44,34 @@ function section(axis, pitch) {
   return { decks, lanes, radius: (width * pitch) / 2 }
 }
 
+export function faceLayout(axis, face) {
+  return axis.parallel ? axis.shared.find((a) => a.platforms.includes(face)).layout : axis.layout
+}
+
 // Each line keeps its own ports, routes and track numbers. Only the physical
 // platform cross-section is shared, including when filtering to a single line.
 export function platformAreas(s) {
   if (s.parallel) {
     const { bearing, platforms } = s.parallel
-    const shared = s.axes
+    const shared = s.axes.filter((a) => platforms.includes(a.platforms[0]))
+    if (!shared.length) return s.axes
+    const center = [0, 1].map(
+      (i) => shared.reduce((total, a) => total + (a.pos ?? s.pos)[i], 0) / shared.length,
+    )
     const ordered = shared
       .slice()
       .sort((a, b) => platforms.indexOf(a.platforms[0]) - platforms.indexOf(b.platforms[0]))
     return [
       {
         ...shared[0],
-        pos: shared.length === 1 ? shared[0].pos : s.pos,
+        pos: center,
         bearing,
         shared,
         parallel: true,
         platforms: platforms.filter((id) => shared.some((a) => a.platforms.includes(id))),
-        lineName: ordered
-          .map((a) => a.lineName)
-          .reverse()
-          .join(' / '),
+        lineName: ordered.map((a) => a.lineName).join(' / '),
       },
+      ...s.axes.filter((a) => !shared.includes(a)),
     ]
   }
   const faces = s.islands?.flat() ?? []

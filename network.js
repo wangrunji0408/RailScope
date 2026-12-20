@@ -102,10 +102,7 @@ export function expand(plan, mixed) {
   }
   for (const s of plan.stations) {
     s.hub = s.axes.length > 1
-    if (s.name === '三元桥') {
-      // In section from southeast to northwest. Line 10 runs in reverse order.
-      s.parallel = { bearing: 32, platforms: ['3', '4', '2', '1', '5', '6'] }
-    }
+    alignPlatforms(s)
     const pair = crossPlatform[s.name]
     if (!pair) continue
     const [outer, inner] = pair.map((id) => s.axes.find((a) => a.ends[0] === id + 'A'))
@@ -311,4 +308,35 @@ function schedule({ line, seq, links }, fast) {
       }
     }
   throw Error('无法安排折返 ' + line.name + ' ' + period)
+}
+
+// Bearing clockwise from north, then line groups from right to left looking
+// along that bearing. A minus sign reverses the line's native port order.
+// These are independent platforms, not cross-platform transfers.
+const parallelGroups = {
+  三元桥: [32, '12', '-10', '首都机场'],
+  西二旗: [-30, '13', '-昌平'],
+  清河站: [-30, '-昌平', '13'],
+  花庄: [-158, '7', '1'],
+  环球度假区: [-90, '7', '1'],
+  西苑: [120, '4', '16'],
+  丰台南路: [172, '9', '16'],
+  宋家庄: [90, '5', '-10'],
+  草桥: [-170, '大兴机场', '19'],
+  金安桥: [94, '6', '-S1'],
+  苹果园: [65, '-S1', '6'],
+  望京西: [-150, '13', '17'],
+  十里河: [45, '-10', '14'],
+}
+function alignPlatforms(s) {
+  const group = parallelGroups[s.name]
+  if (!group) return
+  const [bearing, ...lines] = group
+  const platforms = lines.flatMap((code) => {
+    const id = code.replace(/^-/, '')
+    const axis = s.axes.find((a) => a.ends[0] === (id === '1' ? 'W' : id + 'A'))
+    if (s.name === '西二旗' || id === 'S1' || (id === '13' && s.name === '望京西')) axis.layout = 'side'
+    return code.startsWith('-') ? [...axis.platforms].reverse() : axis.platforms
+  })
+  s.parallel = { bearing, platforms }
 }

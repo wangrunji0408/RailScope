@@ -326,6 +326,19 @@ test('六座双岛换乘站使用两座共用岛，平安里三线各自定位',
     ],
   )
   assert.equal(syq[0].s.islands, undefined)
+  const xi = layout.axes.find((a) => a.s.name === '西二旗')
+  assert.equal(xi.lanes.size, 4)
+  assert.equal(xi.decks.length, 4)
+  assert.ok(xi.decks.every((d) => d.faces.length === 1))
+  assert.ok(xi.xy(0, xi.lanes.get('3'))[0] < xi.xy(0, xi.lanes.get('1'))[0])
+  assert.equal(xi.s.islands, undefined)
+  const jin = layout.axes.filter((a) => a.s.name === '金安桥')
+  assert.equal(jin.length, 2)
+  assert.deepEqual(
+    jin[0].decks.map((d) => d.faces.length),
+    [2, 1, 1],
+  )
+  assert.equal(jin[1].axis.line, '11')
   const shared = layout.axes.filter((a) => a.axis.shared && !a.axis.parallel)
   assert.equal(shared.length, 6)
   for (const { s, decks } of shared) {

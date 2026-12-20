@@ -1,5 +1,5 @@
 import { metrics } from './metrics.js'
-import { platformAreas } from './track-layout.js'
+import { platformAreas, faceLayout } from './track-layout.js'
 import { createMap, live, prepare } from './map.js'
 import { marey } from './marey.js'
 const $ = (s) => document.querySelector(s),
@@ -351,11 +351,21 @@ function openDetail(type, id, clickedPos) {
         '<div class="platform"><p class="muted">' +
         esc(axis.lineName || axis.ends.join(' ↔ ')) +
         ' · ' +
-        (axis.parallel ? '三岛六线' : axis.shared ? '双岛四线' : axis.layout === 'side' ? '侧式' : '岛式') +
+        (axis.parallel
+          ? axis.platforms.length === 6
+            ? '三岛六线'
+            : axis.shared.every((a) => a.layout === 'side')
+              ? '侧式四线'
+              : '平行四线'
+          : axis.shared
+            ? '双岛四线'
+            : axis.layout === 'side'
+              ? '侧式'
+              : '岛式') +
         '</p>'
       const isle = '<div class="isle">' + (axis.shared && !axis.parallel ? '同台换乘' : '站台') + '</div>'
       axis.platforms.forEach((p, j) => {
-        const side = axis.layout === 'side'
+        const side = faceLayout(axis, p) === 'side'
         if (side && j % 2 === 0) html += isle
         const owner = axis.shared?.find((a) => a.platforms.includes(p))
         const prefix = owner ? esc(owner.lineName) + ' · ' : ''
